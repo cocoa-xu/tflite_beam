@@ -88,7 +88,7 @@
     accelerators := [accelerator_delegation_metrics()]
 }.
 -type backend_options() :: #{
-    cpu => map(), gpu => map(), arm => map(), arm_vulkan_ml => map(),
+    cpu => map(), gpu => map(), apple_coreai => map(), arm => map(), arm_vulkan_ml => map(),
     compiler => map(), runtime => map(), samsung => map(), webnn => map(),
     intel_openvino => map(), google_tensor => map(), mediatek => map(), qualcomm => map()
 }.
@@ -369,7 +369,7 @@ io_sizes(Model) ->
 %% duration, which is why `summarise_profile/1' drops them.
 %%
 %% The buffer behind this is fixed and large: a compiled model asks for
-%% 512 * 1024 entries in LiteRT 2.4.0, not the 10240 a bare profiler defaults
+%% 512 * 1024 entries in LiteRT 2.5.0, not the 10240 a bare profiler defaults
 %% to. So a long-lived model does not grow without bound, but neither will it
 %% overflow soon. Reset it when you want to measure a change rather than to keep
 %% it in check.
@@ -425,7 +425,7 @@ run_with_metrics(Model, Inputs) ->
 %% Usually the counters come back empty. Filling them in is the accelerator's
 %% job, through two entries of its definition that are allowed to be null, so an
 %% empty list means nobody offered anything rather than that something went
-%% wrong. LiteRT 2.4.0's ML Drift GPU backend can report intermediate and
+%% wrong. LiteRT 2.5.0's ML Drift GPU backend can report intermediate and
 %% constant tensor memory. Which counters appear depends on the loaded plugin.
 %%
 %% Collection brackets the run rather than being started and stopped on its own,

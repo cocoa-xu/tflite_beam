@@ -191,7 +191,7 @@ inputs, running synchronous inference and transferring outputs. Queue waiting
 and metrics collection are excluded. Extra metrics are data, not callbacks;
 names and string values are binaries without NUL bytes, and integer values fit
 in signed 64 bits. Both options default to off or empty. Accelerator counters
-are returned first, followed by host timing and extra metrics. LiteRT 2.4.0's
+are returned first, followed by host timing and extra metrics. LiteRT 2.5.0's
 ML Drift GPU plugin can report intermediate and constant tensor memory; a
 backend that supplies no counters still returns an empty list by default.
 
@@ -243,16 +243,17 @@ payload.
 | Backend | Supported settings |
 |---|---|
 | `cpu` | `num_threads` (-1 or positive), `kernel_mode` (`delegate`, `reference`, `builtin`), `enable_ynnpack`, `xnnpack_flags` (uint32), `hint_fully_delegated_to_single_delegate`, `weight_cache_path`, `weight_cache_fd` |
-| `gpu` | `constant_tensors_sharing`, `use_ir_model`, `use_metal_argument_buffers`, `metal_residency_set`, `hint_fully_delegated_to_single_delegate`, `enable_fast_tuning`, `enable_op_profiling`, `enable_op_profiling_detailed_report`, `debug_delegate_partition` (booleans); `debug_first_delegate_node_index`, `debug_last_delegate_node_index` (non-negative integers) |
+| `gpu` | `constant_tensors_sharing`, `use_ir_model`, `use_metal_argument_buffers`, `metal_residency_set`, `hint_fully_delegated_to_single_delegate`, `enable_fast_tuning`, `enable_op_profiling`, `enable_op_profiling_detailed_report`, `debug_delegate_partition`, `partition_only` (booleans); `debug_first_delegate_node_index`, `debug_last_delegate_node_index` (non-negative integers) |
+| `apple_coreai` | `compute_unit` (`auto`, `cpu`, `gpu`, `neural_engine`), `model_cache_directory` (binary), `keep_model_cache`, `use_runtime_owned_buffers`, `use_borrowed_io` (booleans) |
 | `arm_vulkan_ml` (alias `arm`) | `enable_just_in_time`, `dump_op_timings`, `float_fallback` (booleans) |
-| `compiler` | `partition_strategy` (`default`, `weakly_connected`), `max_partitions` (non-negative integer), `positional_input_shapes` (`[{SignatureKey, Dims}]`), `tensor_input_shapes` and `signature_input_shapes` (`[{SignatureKey, Name, Dims}]`, where dims are positive or `-1`) |
+| `compiler` | `partition_strategy` (`default`, `weakly_connected`, `acyclic`), `max_partitions` (non-negative integer), `reject_partial_compilation` (boolean), `positional_input_shapes` (`[{SignatureKey, Dims}]`), `tensor_input_shapes` and `signature_input_shapes` (`[{SignatureKey, Name, Dims}]`, where dims are positive or `-1`), `shape_specializations` (`[{SourceSignatureKey, NewSignatureKey, InputName, StaticDims}]`, where dims are positive) |
 | `runtime` | `error_reporter_mode` (`none`, `stderr`, `buffer`), `compress_quantization_zero_points`, `disable_delegate_clustering` (booleans), `selected_signatures` (non-empty list of unique non-empty binaries) |
 | `samsung` | `enable_large_model_support` (boolean), `soc_model` (binary) |
 | `webnn` | `device_preference` (`cpu`, `gpu`, `npu`), `power_preference` (`default`, `high_performance`, `low_power`), `precision` (`fp32`, `fp16`) |
-| `intel_openvino` | `enable_weight_sharing` (boolean), `performance_mode` (`latency`, `throughput`, `cumulative_throughput`) |
+| `intel_openvino` | `enable_weight_sharing` (boolean), `performance_mode` (`latency`, `throughput`, `cumulative_throughput`), `dump_ovir_dir` (binary) |
 | `google_tensor` | `input_coherency`, `output_coherency`: lists of `{Signature, Tensor, Boolean}` |
-| `mediatek` | `gemma_compiler_optimizations`, `use_get_supported_operations` (booleans); `option_bundle`, `option_bundle_decode`, `option_bundle_prefill` (binaries) |
-| `qualcomm` | `enable_weight_sharing`, `htp_dlbc`, `htp_dlbc_weights`, `htp_context_init_acceleration` (booleans); `graph_priority` (`default`, `low`, `normal`, `normal_high`, `high`); `op_name_format` (`basic`, `detailed`); `htp_weight_sharing_channel_tile_size` (int32); `htp_device_id`, `htp_file_read_memory_budget_mb` (uint32); `backend` (`undefined`, `gpu`, `htp`, `dsp`, `ir`, `lpai`); `htp_pd_session`, `dsp_pd_session` (`unsigned`, `signed`, `adaptive`); `dsp_encoding` (`static`, `dynamic`); `dsp_performance_mode`; `lpai_target` (`x86`, `arm`, `adsp`, `tensilica`); `lpai_fps`, `lpai_ftrt_ratio` (positive uint32); `lpai_client_perf_type` (`default`, `real_time`, `non_real_time`); `lpai_core_affinity` (`default`, `soft`, `hard`); `lpai_core_selection` (uint32); `qnn_lib_dir`, `dsp_skel_dir`, `graph_transform` (binaries) |
+| `mediatek` | `gemma_compiler_optimizations`, `use_get_supported_operations` (booleans); `performance_mode` (`low_power`, `fast_single_answer`, `sustained_speed`, `turbo_boost`); `boost_hint` (`0..100`); `option_bundle`, `option_bundle_decode`, `option_bundle_prefill` (binaries) |
+| `qualcomm` | `enable_weight_sharing`, `htp_dlbc`, `htp_dlbc_weights`, `htp_context_init_acceleration` (booleans); `graph_priority` (`default`, `low`, `normal`, `normal_high`, `high`); `op_name_format` (`basic`, `detailed`); `htp_weight_sharing_channel_tile_size` (int32); `htp_device_id`, `htp_file_read_memory_budget_mb` (uint32); `backend` (`undefined`, `gpu`, `htp`, `dsp`, `ir`, `lpai`); `htp_pd_session`, `dsp_pd_session` (`unsigned`, `signed`, `adaptive`); `dsp_encoding` (`static`, `dynamic`); `dsp_performance_mode`; `lpai_target` (`x86`, `arm`, `adsp`, `tensilica`); `lpai_fps`, `lpai_ftrt_ratio` (positive uint32); `lpai_client_perf_type` (`default`, `real_time`, `non_real_time`); `lpai_core_affinity` (`default`, `soft`, `hard`); `lpai_core_selection` (uint32); `qnn_lib_dir`, `dsp_skel_dir`, `tensor_dump_dir`, `lpai_prepare_config`, `graph_transform` (binaries) |
 
 Qualcomm DSP performance modes are `default`, `sustained_high_performance`,
 `burst`, `high_performance`, `power_saver`, `low_power_saver`, `high_power_saver`,
@@ -537,7 +538,7 @@ exactly its size, where a short binary used to be written as far as it went and
 reported as success, leaving the rest of the tensor holding whatever was there
 before. And `tflite_version/0` now answers LiteRT's version rather than
 TensorFlow's, which matters if you load a delegate plugin: it has to be built from
-the same release, and the two version lines are not comparable, so LiteRT's 2.4.0
+the same release, and the two version lines are not comparable, so LiteRT's 2.5.0
 is newer than TensorFlow's 2.21.0 rather than older.
 
 Documentation is published on [HexDocs](https://hexdocs.pm/tflite_beam).

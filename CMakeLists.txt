@@ -166,7 +166,7 @@ if(CMAKE_CXX_COMPILER_ID STREQUAL "AppleClang" OR CMAKE_CXX_COMPILER_ID STREQUAL
 endif()
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}" CACHE STRING "Override CXX FLAGS")
 
-# LiteRT 2.4.0's eigen.cmake and ml_dtypes.cmake fetch pinned archives from
+# LiteRT 2.5.0's eigen.cmake and ml_dtypes.cmake fetch pinned archives from
 # storage.googleapis.com/mirror.tensorflow.org by default instead of cloning
 # gitlab.com, so no GitLab mirror override is needed here anymore.
 
@@ -411,7 +411,7 @@ if(TFLITE_BEAM_ENABLE_LITERT_API)
 
     add_compile_definitions(CL_TARGET_OPENCL_VERSION=300)
 
-    # LiteRT 2.4.0's core and runtime targets compile against ML Drift and
+    # LiteRT 2.5.0's core and runtime targets compile against ML Drift and
     # Khronos headers (OpenCL/Vulkan/OpenGL/EGL), fetched via TFLite's CMake
     # modules rather than expected from the system.
     list(APPEND CMAKE_MODULE_PATH "${TFLITE_ROOT_DIR}/tools/cmake/modules")
@@ -485,7 +485,7 @@ if(TFLITE_BEAM_ENABLE_LITERT_API)
     OverridableFetchContent_Declare(
         ml_drift
         GIT_REPOSITORY https://github.com/google-ai-edge/ml-drift.git
-        GIT_TAG 1b18771f44c0be3d972847b31a80f6dc3d6964b5
+        GIT_TAG 22c0ba79714537e735efaa5cbb79589f066d5c95
         GIT_PROGRESS TRUE
         PREFIX "${CMAKE_BINARY_DIR}"
         SOURCE_DIR "${CMAKE_BINARY_DIR}/ml_drift"
