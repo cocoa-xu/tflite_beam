@@ -23,6 +23,7 @@ main() ->
     ok = interpreter_rebuild_concurrency(Model),
     ok = interpreter_registry_concurrency(Model),
     ok = compiled_model_concurrency(Model),
+    ok = compiled_model_creation_concurrency(Model),
     ok = compiled_model_lifetimes(Model),
     ok = backend_options_lifetimes(Model),
     ok = graph_rewrite_lifetimes(Root),
@@ -117,6 +118,32 @@ compiled_model_concurrency(Model) ->
         end)
     end)),
     ?B:stop(Server),
+    ok.
+
+%% Building models at once in one environment, rather than using one that is
+%% already built. LiteRT serialised every creation until 2.5.0 and now lets CPU
+%% ones overlap, so this is the only thing that puts two threads in there. Each
+%% model is run as well, because one built wrongly may only show it in what it
+%% answers. Asking for the NPU next to the CPU takes the lock our own side holds
+%% for it, whether or not there is an NPU to find.
+compiled_model_creation_concurrency(Model) ->
+    {ok, Env} = ?A:environment(),
+    Variants = [#{accelerators => [cpu]},
+                #{accelerators => [cpu], profile => true},
+                #{accelerators => [cpu], backend_options => #{cpu => #{num_threads => 2}}},
+                #{accelerators => [cpu, npu]}],
+    {ok, First} = ?A:new(Env, Model, hd(Variants)),
+    {ok, {Ins, _}} = ?A:io_sizes(First),
+    In = [binary:copy(<<1.0:32/float-little>>, N div 4) || N <- Ins],
+    {ok, Expected} = ?A:run(First, In),
+    wait(spawn_many(10, fun() ->
+        repeat(10, fun() ->
+            [begin
+                {ok, CM} = ?A:new(Env, Model, Opts),
+                {ok, Expected} = ?A:run(CM, In)
+             end || Opts <- Variants]
+        end)
+    end)),
     ok.
 
 interpreter_registry_concurrency(Model) ->
@@ -218,8 +245,7 @@ backend_options_lifetimes(Model) ->
         compiler => #{partition_strategy => acyclic, max_partitions => 2,
                       reject_partial_compilation => true,
                       positional_input_shapes => [{<<"serving_default">>, [1, 4]}],
-                      tensor_input_shapes => [{<<"serving_default">>, <<"in">>, [1, -1]}],
-                      shape_specializations => [{<<"serving_default">>, <<"serving_1">>, <<"in">>, [1, 4]}]},
+                      tensor_input_shapes => [{<<"serving_default">>, <<"in">>, [1, -1]}]},
         runtime => #{error_reporter_mode => buffer, compress_quantization_zero_points => true,
                      selected_signatures => [<<"serving_default">>]},
         samsung => #{enable_large_model_support => true, soc_model => <<"s5e">>},

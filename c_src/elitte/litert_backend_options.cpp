@@ -103,21 +103,6 @@ std::vector<int32_t> shape_dims(ErlNifEnv *env, ERL_NIF_TERM list) {
     return dims;
 }
 
-std::vector<int32_t> static_shape_dims(ErlNifEnv *env, ERL_NIF_TERM list) {
-    unsigned count = 0;
-    if (!enif_get_list_length(env, list, &count)) {
-        throw std::invalid_argument("expecting a proper list of static shape dimensions");
-    }
-    std::vector<int32_t> dims;
-    dims.reserve(count);
-    ERL_NIF_TERM head, tail = list;
-    while (enif_get_list_cell(env, tail, &head, &tail)) {
-        int64_t dim = integer(env, head, 1, std::numeric_limits<int32_t>::max());
-        dims.push_back(static_cast<int32_t>(dim));
-    }
-    return dims;
-}
-
 class MapIterator {
 public:
     MapIterator(ErlNifEnv *env, ERL_NIF_TERM term) : env_(env) {
@@ -327,33 +312,6 @@ std::pair<std::string, std::string> compiler(ErlNifEnv *env, ERL_NIF_TERM map) {
                         options.get(), sig.c_str(), target.c_str(), dims.empty() ? nullptr : dims.data(), dims.size())
                     : LrtAddCompilerOptionsSignatureInputShape(
                         options.get(), sig.c_str(), target.c_str(), dims.empty() ? nullptr : dims.data(), dims.size()));
-            }
-        } else if (key == "shape_specializations") {
-            unsigned count = 0;
-            if (!enif_get_list_length(env, value, &count)) {
-                throw std::invalid_argument("shape_specializations must be a proper list");
-            }
-            ERL_NIF_TERM head, tail = value;
-            while (enif_get_list_cell(env, tail, &head, &tail)) {
-                int arity = 0;
-                const ERL_NIF_TERM *entry = nullptr;
-                if (!enif_get_tuple(env, head, &arity, &entry) || arity != 4) {
-                    throw std::invalid_argument(
-                        "shape_specializations entries must be {source_signature_key, new_signature_key, input_name, dims}");
-                }
-                std::string src = compiler_string(env, entry[0], true);
-                std::string dst = compiler_string(env, entry[1], true);
-                if (dst.empty()) {
-                    throw std::invalid_argument("shape_specializations new_signature_key cannot be empty");
-                }
-                std::string target = compiler_string(env, entry[2], false);
-                if (target.empty()) {
-                    throw std::invalid_argument("shape_specializations input name cannot be empty");
-                }
-                auto dims = static_shape_dims(env, entry[3]);
-                check(LrtAddCompilerOptionsShapeSpecializationInputShape(
-                    options.get(), src.c_str(), dst.c_str(), target.c_str(),
-                    dims.empty() ? nullptr : dims.data(), dims.size()));
             }
         } else unknown(key);
     });

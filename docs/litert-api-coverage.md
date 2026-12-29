@@ -15,7 +15,7 @@ Everything here is behind `TFLITE_BEAM_ENABLE_LITERT_API=ON`.
 | `litert_model.h` | signature listing, experimental graph inspection and serialization |
 | `litert_builder.h`, `litert_op_options.h` | experimental OneHot, SplitV, Conv3dTranspose and StableHLO composite option rewrites, plus LocalResponseNormalization option inspection |
 | `litert_options.h`, `litert_opaque_options.h` | accelerator selection, and the TOML payloads that carry precision, profiling and backend settings |
-| `options/litert_{cpu,gpu,apple_coreai,arm_vulkan_ml,compiler,runtime,samsung,webnn,intel_openvino,google_tensor,mediatek,qualcomm}_options.h` | typed backend settings, native serialization, compile-time input shape overrides and specializations, runtime options, weight sharing and CPU weight caches through `backend_options` |
+| `options/litert_{cpu,gpu,apple_coreai,arm_vulkan_ml,compiler,runtime,samsung,webnn,intel_openvino,google_tensor,mediatek,qualcomm}_options.h` | typed backend settings, native serialization, compile-time input shape overrides, runtime options, weight sharing and CPU weight caches through `backend_options` |
 | `litert_compiled_model.h` | `new/3`, `run/2`, `fully_accelerated/1`, `non_cpu_fully_accelerated/1`, `last_inference_duration/1`, `delegation_metrics/1`, `io_sizes/1` |
 | `litert_profiler.h`, `litert_profiler_event.h` | `profile/1,2`, `pending_events/1`, `summarise_profile/1`, `reset_profile/1` |
 | `litert_metrics.h` | `run_with_metrics/2,3`, which brackets inference and uses `LiteRtAppendMetric` for optional host timing and extra metrics |
@@ -59,6 +59,15 @@ nothing here holds one.
 
 **`litert_event_type.h`, `litert_op_code.h`** are enumerations used by the
 above.
+
+**`LrtAddCompilerOptionsShapeSpecializationInputShape`**, new in LiteRT 2.5.0,
+is meant to derive a new static signature from an existing one. In that release
+the option is parsed and then dropped: nothing outside upstream's tests calls
+`BuildSubgraphsWithSpecializedShapes`, so a compiled model never gains the new
+signature, and a source signature that does not exist is accepted without a word.
+Binding it would offer a setting that does nothing. When upstream wires it up,
+`new/3` also has to change, because it resolves a signature key against the
+model file, where a derived signature does not appear.
 
 **`litert_profiler_types.h`** defines native tracing callbacks. The binding
 reads recorded profiling events synchronously and does not install callbacks.

@@ -246,7 +246,7 @@ payload.
 | `gpu` | `constant_tensors_sharing`, `use_ir_model`, `use_metal_argument_buffers`, `metal_residency_set`, `hint_fully_delegated_to_single_delegate`, `enable_fast_tuning`, `enable_op_profiling`, `enable_op_profiling_detailed_report`, `debug_delegate_partition`, `partition_only` (booleans); `debug_first_delegate_node_index`, `debug_last_delegate_node_index` (non-negative integers) |
 | `apple_coreai` | `compute_unit` (`auto`, `cpu`, `gpu`, `neural_engine`), `model_cache_directory` (binary), `keep_model_cache`, `use_runtime_owned_buffers`, `use_borrowed_io` (booleans) |
 | `arm_vulkan_ml` (alias `arm`) | `enable_just_in_time`, `dump_op_timings`, `float_fallback` (booleans) |
-| `compiler` | `partition_strategy` (`default`, `weakly_connected`, `acyclic`), `max_partitions` (non-negative integer), `reject_partial_compilation` (boolean), `positional_input_shapes` (`[{SignatureKey, Dims}]`), `tensor_input_shapes` and `signature_input_shapes` (`[{SignatureKey, Name, Dims}]`, where dims are positive or `-1`), `shape_specializations` (`[{SourceSignatureKey, NewSignatureKey, InputName, StaticDims}]`, where dims are positive) |
+| `compiler` | `partition_strategy` (`default`, `weakly_connected`, `acyclic`), `max_partitions` (non-negative integer), `reject_partial_compilation` (boolean), `positional_input_shapes` (`[{SignatureKey, Dims}]`), `tensor_input_shapes` and `signature_input_shapes` (`[{SignatureKey, Name, Dims}]`, where dims are positive or `-1`) |
 | `runtime` | `error_reporter_mode` (`none`, `stderr`, `buffer`), `compress_quantization_zero_points`, `disable_delegate_clustering` (booleans), `selected_signatures` (non-empty list of unique non-empty binaries) |
 | `samsung` | `enable_large_model_support` (boolean), `soc_model` (binary) |
 | `webnn` | `device_preference` (`cpu`, `gpu`, `npu`), `power_preference` (`default`, `high_performance`, `low_power`), `precision` (`fp32`, `fp16`) |
@@ -265,6 +265,9 @@ same backend (`ArmVulkanML`) and cannot both be set at once.
 
 CPU cache paths and descriptors are mutually exclusive; keep a supplied file
 descriptor available while compiling. YNNPACK requires a runtime built with it.
+GPU `partition_only` is for checking whether a model can be fully delegated on a
+host without a GPU: only the WebGPU backend supports it, and a model compiled
+with it cannot be run.
 GPU constant sharing and Intel/Qualcomm weight sharing apply between subgraphs
 where the backend supports them. Intel enables sharing by default. MediaTek
 bundles only affect its Gemma compiler optimizations. Vendor settings require
