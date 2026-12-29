@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "../nif_utils.hpp"
+#include "litert/c/options/litert_apple_coreai_options.h"
 #include "litert/c/options/litert_arm_vulkan_ml_options.h"
 #include "litert/c/options/litert_compiler_options.h"
 #include "litert/c/options/litert_cpu_options.h"
@@ -217,9 +218,31 @@ std::pair<std::string, std::string> gpu(ErlNifEnv *env, ERL_NIF_TERM map, int pr
         } else if (key == "debug_last_delegate_node_index") {
             check(LrtSetGpuOptionsDebugLastDelegateNodeIndex(options.get(),
                 integer(env, value, 0, std::numeric_limits<int>::max())));
+        } else if (key == "partition_only") {
+            check(LrtSetGpuOptionsPartitionOnly(options.get(), boolean(env, value)));
         } else unknown(key);
     });
     return payload(options.get(), LrtGetOpaqueGpuOptionsData);
+}
+
+std::pair<std::string, std::string> apple_coreai(ErlNifEnv *env, ERL_NIF_TERM map) {
+    auto options = create<LrtAppleCoreAiOptionsT>(LrtCreateAppleCoreAiOptions, LrtDestroyAppleCoreAiOptions);
+    each(env, map, [&](const std::string &key, ERL_NIF_TERM value) {
+        if (key == "compute_unit") {
+            check(LrtAppleCoreAiOptionsSetComputeUnit(options.get(),
+                static_cast<LiteRtAppleCoreAiComputeUnit>(
+                    choice(env, value, {"auto", "cpu", "gpu", "neural_engine"}))));
+        } else if (key == "model_cache_directory") {
+            check(LrtAppleCoreAiOptionsSetModelCacheDirectory(options.get(), string(env, value).c_str()));
+        } else if (key == "keep_model_cache") {
+            check(LrtAppleCoreAiOptionsSetKeepModelCache(options.get(), boolean(env, value)));
+        } else if (key == "use_runtime_owned_buffers") {
+            check(LrtAppleCoreAiOptionsSetUseRuntimeOwnedBuffers(options.get(), boolean(env, value)));
+        } else if (key == "use_borrowed_io") {
+            check(LrtAppleCoreAiOptionsSetUseBorrowedIo(options.get(), boolean(env, value)));
+        } else unknown(key);
+    });
+    return payload(options.get(), LrtGetOpaqueAppleCoreAiOptionsData);
 }
 
 std::pair<std::string, std::string> arm_vulkan_ml(ErlNifEnv *env, ERL_NIF_TERM map) {
@@ -242,10 +265,12 @@ std::pair<std::string, std::string> compiler(ErlNifEnv *env, ERL_NIF_TERM map) {
         if (key == "partition_strategy") {
             check(LrtSetCompilerOptionsPartitionStrategy(options.get(),
                 static_cast<LiteRtCompilerOptionsPartitionStrategy>(
-                    choice(env, value, {"default", "weakly_connected"}))));
+                    choice(env, value, {"default", "weakly_connected", "acyclic"}))));
         } else if (key == "max_partitions") {
             check(LrtSetCompilerOptionsMaxPartitions(options.get(),
                 static_cast<size_t>(integer(env, value, 0, std::numeric_limits<int64_t>::max()))));
+        } else if (key == "reject_partial_compilation") {
+            check(LrtSetCompilerOptionsRejectPartialCompilation(options.get(), boolean(env, value)));
         } else if (key == "positional_input_shapes") {
             unsigned count = 0;
             if (!enif_get_list_length(env, value, &count)) {
@@ -360,6 +385,8 @@ std::pair<std::string, std::string> intel(ErlNifEnv *env, ERL_NIF_TERM map) {
         } else if (key == "performance_mode") {
             check(LrtIntelOpenVinoOptionsSetPerformanceMode(options.get(), static_cast<LiteRtIntelOpenVinoPerformanceMode>(
                 choice(env, value, {"latency", "throughput", "cumulative_throughput"}))));
+        } else if (key == "dump_ovir_dir") {
+            check(LrtIntelOpenVinoOptionsSetDumpOvirDir(options.get(), string(env, value).c_str()));
         } else unknown(key);
     });
     return payload(options.get(), LrtGetOpaqueIntelOpenVinoOptionsData);
@@ -376,6 +403,12 @@ std::pair<std::string, std::string> mediatek(ErlNifEnv *env, ERL_NIF_TERM map) {
             check(LrtSetMediatekOptionsOptionBundleDecode(options.get(), string(env, value).c_str()));
         } else if (key == "option_bundle_prefill") {
             check(LrtSetMediatekOptionsOptionBundlePrefill(options.get(), string(env, value).c_str()));
+        } else if (key == "performance_mode") {
+            check(LrtSetMediatekOptionsPerformanceMode(options.get(),
+                static_cast<LiteRtMediatekNeuronAdapterPerformanceMode>(
+                    choice(env, value, {"low_power", "fast_single_answer", "sustained_speed", "turbo_boost"}))));
+        } else if (key == "boost_hint") {
+            check(LrtSetMediatekOptionsBoostHint(options.get(), static_cast<int32_t>(integer(env, value, 0, 100))));
         } else if (key == "use_get_supported_operations") {
             check(LrtSetMediatekOptionsUseGetSupportedOperations(options.get(), boolean(env, value)));
         } else unknown(key);
@@ -475,6 +508,10 @@ std::pair<std::string, std::string> qualcomm(ErlNifEnv *env, ERL_NIF_TERM map) {
             check(LrtQualcommOptionsSetQnnLibDir(options.get(), string(env, value).c_str()));
         } else if (key == "dsp_skel_dir") {
             check(LrtQualcommOptionsSetDspSkelDir(options.get(), string(env, value).c_str()));
+        } else if (key == "tensor_dump_dir") {
+            check(LrtQualcommOptionsSetTensorDumpDir(options.get(), string(env, value).c_str()));
+        } else if (key == "lpai_prepare_config") {
+            check(LrtQualcommOptionsSetLpaiPrepareConfig(options.get(), string(env, value).c_str()));
         } else if (key == "graph_transform") {
             check(LrtQualcommOptionsSetGraphTransform(options.get(), string(env, value).c_str()));
         } else unknown(key);
@@ -492,6 +529,7 @@ LiteRtBackendPayloads litert_backend_payloads(ErlNifEnv *env, ERL_NIF_TERM optio
     each(env, options, [&](const std::string &backend, ERL_NIF_TERM map) {
         if (backend == "cpu") result.push_back(cpu(env, map));
         else if (backend == "gpu") { result.push_back(gpu(env, map, precision)); has_gpu = true; }
+        else if (backend == "apple_coreai") result.push_back(apple_coreai(env, map));
         else if (backend == "arm" || backend == "arm_vulkan_ml") {
             if (has_arm) throw std::invalid_argument("arm and arm_vulkan_ml cannot both be specified");
             has_arm = true;

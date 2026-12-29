@@ -15,6 +15,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <memory>
+#include <mutex>
 #include <string>
 #include <utility>
 #include <vector>
@@ -309,7 +310,18 @@ ERL_NIF_TERM litert_compiled_model_new(ErlNifEnv *env, int argc, const ERL_NIF_T
         TRY(add_toml_options(res->options, entry.first.c_str(), entry.second.c_str()), "attach backend options")
     }
 
-    TRY(LiteRtCreateCompiledModel(env_res->val, res->model, res->options, &res->val), "compile model")
+    {
+        // LiteRT held one exclusive lock over every creation until 2.5.0, which
+        // now takes it for the GPU only. CPU creation may overlap as long as
+        // each call brings its own model and options, and this one does. NPU
+        // creation is not verified to, and litert_compiled_model.h leaves
+        // serialising it to the caller. Waiting rather than refusing is what
+        // LiteRT's own lock did, and this runs on a dirty scheduler.
+        static std::mutex npu_creation_lock;
+        std::unique_lock<std::mutex> serialize(npu_creation_lock, std::defer_lock);
+        if (accelerators & kLiteRtHwAcceleratorNpu) serialize.lock();
+        TRY(LiteRtCreateCompiledModel(env_res->val, res->model, res->options, &res->val), "compile model")
+    }
 
     // the environment is reachable from the compiled model as a plain pointer,
     // so it has to outlive it

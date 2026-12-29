@@ -23,6 +23,7 @@ main() ->
     ok = interpreter_rebuild_concurrency(Model),
     ok = interpreter_registry_concurrency(Model),
     ok = compiled_model_concurrency(Model),
+    ok = compiled_model_creation_concurrency(Model),
     ok = compiled_model_lifetimes(Model),
     ok = backend_options_lifetimes(Model),
     ok = graph_rewrite_lifetimes(Root),
@@ -119,6 +120,32 @@ compiled_model_concurrency(Model) ->
     ?B:stop(Server),
     ok.
 
+%% Building models at once in one environment, rather than using one that is
+%% already built. LiteRT serialised every creation until 2.5.0 and now lets CPU
+%% ones overlap, so this is the only thing that puts two threads in there. Each
+%% model is run as well, because one built wrongly may only show it in what it
+%% answers. Asking for the NPU next to the CPU takes the lock our own side holds
+%% for it, whether or not there is an NPU to find.
+compiled_model_creation_concurrency(Model) ->
+    {ok, Env} = ?A:environment(),
+    Variants = [#{accelerators => [cpu]},
+                #{accelerators => [cpu], profile => true},
+                #{accelerators => [cpu], backend_options => #{cpu => #{num_threads => 2}}},
+                #{accelerators => [cpu, npu]}],
+    {ok, First} = ?A:new(Env, Model, hd(Variants)),
+    {ok, {Ins, _}} = ?A:io_sizes(First),
+    In = [binary:copy(<<1.0:32/float-little>>, N div 4) || N <- Ins],
+    {ok, Expected} = ?A:run(First, In),
+    wait(spawn_many(10, fun() ->
+        repeat(10, fun() ->
+            [begin
+                {ok, CM} = ?A:new(Env, Model, Opts),
+                {ok, Expected} = ?A:run(CM, In)
+             end || Opts <- Variants]
+        end)
+    end)),
+    ok.
+
 interpreter_registry_concurrency(Model) ->
     {ok, Resolver} = tflite_beam_ops_builtin_builtin_resolver:new(#{}),
     #tflite_beam_flatbuffer_model{ref = Ref} = tflite_beam_flatbuffer_model:build_from_file(Model),
@@ -200,21 +227,30 @@ backend_options_lifetimes(Model) ->
     {ok, Env} = ?A:environment(),
     Options = #{cpu => #{num_threads => 2},
         gpu => #{use_ir_model => true, enable_fast_tuning => true,
-                 debug_delegate_partition => false, debug_first_delegate_node_index => 0},
+                 debug_delegate_partition => false, debug_first_delegate_node_index => 0,
+                 partition_only => false},
+        apple_coreai => #{compute_unit => neural_engine,
+                          model_cache_directory => binary:copy(<<"cache">>, 16),
+                          keep_model_cache => true, use_runtime_owned_buffers => true,
+                          use_borrowed_io => true},
         qualcomm => #{qnn_lib_dir => binary:copy(<<"path">>, 64), graph_priority => high,
-                      htp_dlbc => true, htp_device_id => 0},
+                      htp_dlbc => true, htp_device_id => 0,
+                      tensor_dump_dir => binary:copy(<<"dump">>, 16),
+                      lpai_prepare_config => <<"cfg">>},
         google_tensor => #{input_coherency => [{<<"serving">>, binary:copy(<<"input">>, 32), true}]},
-        mediatek => #{option_bundle => binary:copy(<<"bundle">>, 32)},
+        mediatek => #{option_bundle => binary:copy(<<"bundle">>, 32),
+                      performance_mode => sustained_speed, boost_hint => 75},
         arm_vulkan_ml => #{enable_just_in_time => true, dump_op_timings => false,
                            float_fallback => true},
-        compiler => #{partition_strategy => weakly_connected, max_partitions => 2,
+        compiler => #{partition_strategy => acyclic, max_partitions => 2,
+                      reject_partial_compilation => true,
                       positional_input_shapes => [{<<"serving_default">>, [1, 4]}],
                       tensor_input_shapes => [{<<"serving_default">>, <<"in">>, [1, -1]}]},
         runtime => #{error_reporter_mode => buffer, compress_quantization_zero_points => true,
                      selected_signatures => [<<"serving_default">>]},
         samsung => #{enable_large_model_support => true, soc_model => <<"s5e">>},
         webnn => #{device_preference => gpu, power_preference => default, precision => fp16},
-        intel_openvino => #{enable_weight_sharing => true}},
+        intel_openvino => #{enable_weight_sharing => true, dump_ovir_dir => <<"/tmp/ovir">>}},
     repeat(40, fun() ->
         {ok, _} = ?A:backend_options(Options),
         {ok, CM} = ?A:new(Env, Model, #{profile => true, backend_options => Options}),

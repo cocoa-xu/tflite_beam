@@ -50,8 +50,8 @@ endif
 # version a delegate plugin has to match, and it is what tflite_beam:tflite_version/0
 # answers.
 LITERT_GIT_REPO ?= "https://github.com/google-ai-edge/LiteRT.git"
-LITERT_VER ?= 2.4.0
-# LiteRT 2.4.0's CMake build is TensorFlow-free by default: instead of cloning
+LITERT_VER ?= 2.5.0
+# LiteRT 2.5.0's CMake build is TensorFlow-free by default: instead of cloning
 # TensorFlow, Findtensorflow_headers.cmake fetches only the few header-only
 # files the runtime needs from this TensorFlow tag. Recorded here for
 # tflite_beam:tensorflow_version/0.
